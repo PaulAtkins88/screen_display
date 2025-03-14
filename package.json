@@ -1,0 +1,30 @@
+{
+  "name": "bsra_multi_screen_app",
+  "version": "1.0.0",
+  "description": "A multi-screen display system using WebSockets",
+  "main": "dist/server/app.js",
+  "scripts": {
+    "build": "tsc && tsc --project tsconfig.client.json",
+    "start": "node dist/server/app.js",
+    "dev": "concurrently \"npm run server-dev\" \"npm run client-dev\"",
+    "server-dev": "nodemon --watch 'server/**/*.ts' --exec \"./node_modules/.bin/ts-node\" server/app.ts",
+    "client-dev": "tsc --watch --project tsconfig.client.json"
+  },
+  "keywords": [],
+  "author": "Paul Atkins",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "sharp": "^0.33.5",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/socket.io-client": "^1.4.36",
+    "concurrently": "^9.1.2",
+    "nodemon": "^3.1.9",
+    "ts-node": "^10.9.2"
+  }
+}

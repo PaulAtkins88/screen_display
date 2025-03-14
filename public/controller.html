@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Screen Controller</title>
+    <style>
+      body {
+        font-family: sans-serif;
+      }
+      label {
+        display: block;
+        margin-bottom: 5px;
+      }
+      input[type='text'],
+      select {
+        width: 200px;
+        padding: 5px;
+        margin-bottom: 10px;
+      }
+      button {
+        padding: 8px 15px;
+        background-color: #4caf50;
+        color: white;
+        border: none;
+        cursor: pointer;
+      }
+      button:hover {
+        background-color: #45a049;
+      }
+      .error {
+        color: red;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Screen Controller</h1>
+
+    <h2>Send Message to a Screen</h2>
+    <label for="screenSelect">Screen:</label>
+    <select id="screenSelect"></select
+    ><br /><br />
+    <label for="messageInput">Message:</label>
+    <input type="text" id="messageInput" /><br /><br />
+    <button type="button" onclick="sendMessage(event)">Send Message</button>
+    <button type="button" onclick="sendMessageToAll(event)">
+      Send Message To All
+    </button>
+
+    <h2>Send Image to a Screen</h2>
+    <label for="imageScreenSelect">Screen:</label>
+    <select id="imageScreenSelect"></select
+    ><br /><br />
+    <input type="file" id="imageInput" accept="image/*" /><br /><br />
+    <button type="button" onclick="sendImage(event)">Send Image</button>
+    <button type="button" onclick="sendImageToAll(event)">
+      Send Image To All
+    </button>
+
+    <h2>Send String to Screens</h2>
+    <label for="stringInput">10-Character String:</label>
+    <input type="text" id="stringInput" maxlength="10" /><br /><br />
+    <button type="button" onclick="sendString(event)">Send String</button>
+
+    <div id="error-message" class="error"></div>
+
+    <script
+      src="https://cdn.socket.io/4.6.0/socket.io.min.js"
+      integrity="sha384-c79GN5VsunZvi+Q/WObgk2in0CbZsHnjEqvFxC5DxHn9lTfNce2WW6h2pH6u/kF+"
+      crossorigin="anonymous"
+    ></script>
+    <script>
+      const socket = io();
+      let connectedScreens = [];
+
+      const screenSelect = document.getElementById('screenSelect');
+      const imageScreenSelect = document.getElementById('imageScreenSelect');
+      const messageInput = document.getElementById('messageInput');
+      const imageInput = document.getElementById('imageInput');
+      const errorMessageDiv = document.getElementById('error-message');
+      const stringInput = document.getElementById('stringInput');
+
+      socket.on('connect', () => {
+        console.log('Controller connected to server');
+      });
+
+      // Listen for screen list updates
+      socket.on('screenListUpdate', (screenIds) => {
+        console.log('Received screenListUpdate:', screenIds);
+        connectedScreens = screenIds;
+        populateSelectOptions();
+      });
+
+      //Helper to build dropdown
+      function populateSelectOptions() {
+        // Clear existing options
+        screenSelect.innerHTML = '';
+        imageScreenSelect.innerHTML = '';
+        console.log('populateSelectOptions called with:', connectedScreens);
+
+        for (const screenId of connectedScreens) {
+          const option = document.createElement('option');
+          option.value = screenId;
+          option.textContent = screenId;
+          console.log('Adding option:', option);
+          screenSelect.appendChild(option);
+
+          const imageOption = document.createElement('option');
+          imageOption.value = screenId;
+          imageOption.textContent = screenId;
+          imageScreenSelect.appendChild(imageOption);
+        }
+      }
+
+      function sendMessage(event) {
+        event.preventDefault();
+        const screenId = screenSelect.value;
+        const message = messageInput.value;
+
+        if (!screenId || !message) {
+          showError('Please select a screen and enter a message.');
+          return;
+        }
+
+        socket.emit('sendMessage', { screenId, message });
+        messageInput.value = '';
+        clearError();
+      }
+
+      function sendMessageToAll(event) {
+        event.preventDefault();
+        const message = messageInput.value;
+        if (!message) {
+          showError('Please enter a message.');
+          return;
+        }
+        socket.emit('sendMessageToAll', { message });
+        messageInput.value = '';
+        clearError();
+      }
+
+      function sendImage(event) {
+        event.preventDefault();
+        const screenId = imageScreenSelect.value;
+        const file = imageInput.files[0];
+
+        if (!screenId || !file) {
+          showError('Please select a screen and choose an image.');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          event.preventDefault();
+          const base64Image = event.target.result.split(',')[1];
+          console.log(
+            'Sending image data:',
+            base64Image.substring(0, 50) + '...'
+          );
+          socket.emit('sendImage', { screenId, image: base64Image });
+          clearError();
+        };
+        reader.onerror = () => {
+          showError('Error reading image file.');
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function sendImageToAll(event) {
+        event.preventDefault();
+
+        const file = imageInput.files[0];
+
+        if (!file) {
+          showError('Please choose an image.');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          event.preventDefault();
+          const base64Image = event.target.result.split(',')[1];
+          console.log(
+            'Sending image data to all:',
+            base64Image.substring(0, 50) + '...'
+          );
+          socket.emit('sendImageToAll', { image: base64Image });
+          clearError();
+        };
+        reader.onerror = () => {
+          showError('Error reading image file.');
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function sendString(event) {
+        event.preventDefault();
+        const str = stringInput.value;
+        if (str.length !== 10) {
+          showError('Please enter a 10-character string.');
+          return;
+        }
+        socket.emit('sendStringToScreens', { str });
+        stringInput.value = '';
+        clearError();
+      }
+
+      function showError(message) {
+        errorMessageDiv.textContent = message;
+      }
+
+      function clearError() {
+        errorMessageDiv.textContent = '';
+      }
+    </script>
+  </body>
+</html>
